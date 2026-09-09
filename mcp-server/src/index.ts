@@ -20,6 +20,7 @@ async function main() {
       "consolidate",
       "compress",
       "statusline",
+      "hook",
       "-h",
       "--help",
       "-V",

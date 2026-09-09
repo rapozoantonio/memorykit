@@ -23,6 +23,12 @@ export const ConsolidateScopeEnum = z.enum(["project", "global", "all"]);
 
 export const StoreMemorySchema = z.object({
   content: z.string().min(1, "content must not be empty"),
+  why: z
+    .string()
+    .min(
+      1,
+      "why must not be empty — state the reason, cause, or tradeoff behind this memory",
+    ),
   tags: z.array(z.string()).optional(),
   layer: MemoryLayerEnum.optional(),
   scope: MemoryScopeEnum.optional(),

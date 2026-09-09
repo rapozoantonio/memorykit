@@ -135,6 +135,9 @@ export async function storeMemory(
     options.acquisition_context,
   );
 
+  // An explicit why from the caller beats whatever the normalizer inferred from prose.
+  if (options.why) normalized.fields.why = options.why;
+
   // Determine target file
   const filename =
     options.file_hint ?? determineFilename(layer, normalized.tags, content);

@@ -9,13 +9,20 @@ import { validateInput, StoreMemorySchema } from "../types/validation.js";
 export const storeMemoryTool = {
   name: "store_memory",
   description:
-    "Store a new memory entry with automatic importance scoring and layer routing",
+    "Store a new memory entry with automatic importance scoring and layer routing. " +
+    "Requires `why` — the reason, root cause, or tradeoff behind the memory.",
   inputSchema: {
     type: "object",
     properties: {
       content: {
         type: "string",
         description: "The memory content to store",
+      },
+      why: {
+        type: "string",
+        description:
+          "Why this is true: the reason behind the decision, the root cause behind the fix, " +
+          "or the tradeoff that was accepted. Not a restatement of content.",
       },
       tags: {
         type: "array",
@@ -80,7 +87,7 @@ export const storeMemoryTool = {
         },
       },
     },
-    required: ["content"],
+    required: ["content", "why"],
   },
 };
 
@@ -93,6 +100,7 @@ export async function handleStoreMemory(args: unknown): Promise<any> {
     };
   }
   const options: StoreOptions = {
+    why: v.data.why,
     tags: v.data.tags,
     layer: v.data.layer as StoreOptions["layer"],
     scope: v.data.scope as StoreOptions["scope"],

@@ -171,6 +171,8 @@ export interface StoreResult {
  * Options for store operation
  */
 export interface StoreOptions {
+  /** Reason, root cause, or tradeoff behind the memory. Required via the MCP tool. */
+  why?: string;
   tags?: string[];
   layer?: MemoryLayer;
   scope?: MemoryScope;

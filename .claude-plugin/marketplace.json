@@ -1,0 +1,18 @@
+{
+  "name": "memorykit",
+  "description": "Cognitive memory for AI coding assistants — persistent memory across sessions",
+  "owner": {
+    "name": "Antonio Rapozo"
+  },
+  "plugins": [
+    {
+      "name": "memorykit",
+      "description": "Persistent project memory: recall past decisions, bugs and conventions at session start, and store new ones as you work",
+      "version": "2.0.0",
+      "source": "./mcp-server",
+      "author": {
+        "name": "Antonio Rapozo"
+      }
+    }
+  ]
+}

@@ -7,6 +7,28 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [2.0.0] — 2026-09-09
+
+### Breaking
+
+- **`store_memory` now requires a `why` argument.** Calls that omit it fail validation with an actionable message. The previous guidance ("Always include WHY, not just WHAT" in the server `instructions`) was a prose reminder against an omission failure, which reliably lost to competing pressure; a required field cannot be negotiated away. Retrieval quality is bounded by what was written at store time, so this is the change that moves recall accuracy. An explicit `why` also overrides whatever the normalizer would have inferred from prose. The internal `storeMemory()` API keeps `why` optional, so existing programmatic callers are unaffected.
+
+### Fixed
+
+- **The SessionStart hook could inject nothing on first run.** `memorykit init` generated a `type: "mcp_tool"` hook pointed at the memorykit server, but Claude Code documents that "SessionStart and Setup typically fire before servers finish connecting, so hooks on those events should expect the 'not connected' error on first run" — so the hook raced its own MCP connection. It is now a `command` hook (`npx -y memorykit-mcp-server@latest hook session-start`) that runs retrieval in-process and has no connection dependency. Re-running `init` detects and replaces the legacy hook, leaving unrelated SessionStart hooks alone.
+- **The SessionStart matcher was too broad.** `.*` matched all five session-start reasons, including `resume` and `fork`, which already carry memory in context — the hook paid to re-inject it. Now scoped to `startup|clear|compact`.
+- **`alwaysLoad: true` in the generated `.mcp.json` was a no-op.** It is documented only for `http`/`sse`/`ws` entries; memorykit's is a stdio server. Removed rather than left as misleading config.
+
+### Added
+
+- **`memorykit hook session-start`** — emits recalled context in the JSON envelope the host harness reads: `hookSpecificOutput.additionalContext` for Claude Code, `additional_context` for Cursor, top-level `additionalContext` for Copilot CLI and the agent-SDK standard. Exactly one field is emitted, because Claude Code reads both and does not deduplicate. The command never throws and never exits non-zero — a failed recall must not block a session from starting.
+- **Claude Code plugin.** `/plugin marketplace add rapozoantonio/memorykit` then `/plugin install memorykit@memorykit` installs the MCP server, the SessionStart hook and the `/recall` and `/save` skills as one unit, with nothing written into the user's repo. `memorykit init` remains for the non-plugin path.
+- **Behavior evals (`npm run eval`).** Drives a real `claude` session against a seeded fixture repo and asserts the agent actually called `retrieve_context` before editing, and `store_memory` with a non-empty `why` after a discovery. The unit suite proves the config files are written; only this proves an agent uses them.
+
+### Changed
+
+- **`/recall` and `/save` skill descriptions now state when to use the skill, not what it does.** A description that summarizes the workflow gets followed *instead of* the skill body, so the skill stops being read.
+
 ## [1.4.3] — 2026-08-09
 
 ### Fixed

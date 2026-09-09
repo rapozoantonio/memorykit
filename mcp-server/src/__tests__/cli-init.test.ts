@@ -250,13 +250,14 @@ Already configured.
     ).toBe(false);
   });
 
-  it("should add alwaysLoad:true to .mcp.json", async () => {
+  it("should not write alwaysLoad to .mcp.json (stdio servers do not support it)", async () => {
     await initCommand({});
 
     const mcpJson = join(testDir, ".mcp.json");
     expect(existsSync(mcpJson)).toBe(true);
     const config = JSON.parse(readFileSync(mcpJson, "utf-8"));
-    expect(config.mcpServers.memorykit.alwaysLoad).toBe(true);
+    expect(config.mcpServers.memorykit.command).toBe("npx");
+    expect(config.mcpServers.memorykit).not.toHaveProperty("alwaysLoad");
   });
 
   it("should create .claude/settings.local.json with SessionStart hook", async () => {
@@ -268,12 +269,95 @@ Already configured.
     const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
     const hooks = settings.hooks?.SessionStart;
     expect(Array.isArray(hooks)).toBe(true);
-    const mcpHook = hooks[0].hooks.find(
-      (h: any) => h.type === "mcp_tool" && h.server === "memorykit",
+
+    // Must be a command hook: SessionStart fires before MCP servers connect,
+    // so an mcp_tool hook against memorykit can inject nothing on first run.
+    const cmdHook = hooks[0].hooks.find((h: any) => h.type === "command");
+    expect(cmdHook).toBeDefined();
+    expect(cmdHook.command).toContain("hook session-start");
+    expect(hooks[0].hooks.some((h: any) => h.type === "mcp_tool")).toBe(false);
+
+    // resume and fork already carry memory in context; don't pay to re-inject.
+    expect(hooks[0].matcher).toBe("startup|clear|compact");
+  });
+
+  it("should replace a legacy mcp_tool SessionStart hook", async () => {
+    const settingsPath = join(testDir, ".claude", "settings.local.json");
+    const { mkdirSync, writeFileSync } = await import("fs");
+    mkdirSync(join(testDir, ".claude"), { recursive: true });
+    writeFileSync(
+      settingsPath,
+      JSON.stringify(
+        {
+          hooks: {
+            SessionStart: [
+              {
+                matcher: ".*",
+                hooks: [
+                  {
+                    type: "mcp_tool",
+                    server: "memorykit",
+                    tool: "retrieve_context",
+                    input: { query: "what was I working on", scope: "all" },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        null,
+        2,
+      ),
+      "utf-8",
     );
-    expect(mcpHook).toBeDefined();
-    expect(mcpHook.tool).toBe("retrieve_context");
-    expect(mcpHook.input.scope).toBe("all");
+
+    await initCommand({});
+
+    const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
+    const entries = settings.hooks.SessionStart;
+    expect(entries).toHaveLength(1);
+    expect(entries[0].matcher).toBe("startup|clear|compact");
+    expect(entries[0].hooks[0].type).toBe("command");
+    expect(
+      entries.some((e: any) =>
+        e.hooks.some((h: any) => h.type === "mcp_tool"),
+      ),
+    ).toBe(false);
+  });
+
+  it("should preserve unrelated SessionStart hooks when migrating", async () => {
+    const settingsPath = join(testDir, ".claude", "settings.local.json");
+    const { mkdirSync, writeFileSync } = await import("fs");
+    mkdirSync(join(testDir, ".claude"), { recursive: true });
+    writeFileSync(
+      settingsPath,
+      JSON.stringify(
+        {
+          hooks: {
+            SessionStart: [
+              {
+                matcher: "startup",
+                hooks: [{ type: "command", command: "echo unrelated" }],
+              },
+            ],
+          },
+        },
+        null,
+        2,
+      ),
+      "utf-8",
+    );
+
+    await initCommand({});
+
+    const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
+    const commands = settings.hooks.SessionStart.flatMap((e: any) =>
+      e.hooks.map((h: any) => h.command),
+    );
+    expect(commands).toContain("echo unrelated");
+    expect(commands.some((c: string) => c?.includes("hook session-start"))).toBe(
+      true,
+    );
   });
 
   it("should merge SessionStart hook into existing settings.local.json", async () => {
@@ -309,6 +393,7 @@ Already configured.
     expect(existsSync(skillPath)).toBe(true);
     const content = readFileSync(skillPath, "utf-8");
     expect(content).toContain("name: recall");
+    expect(content).toContain("description: Use when");
     expect(content).toContain("allowed-tools: mcp__memorykit__retrieve_context");
     expect(content).toContain("retrieve_context");
   });
@@ -320,6 +405,7 @@ Already configured.
     expect(existsSync(skillPath)).toBe(true);
     const content = readFileSync(skillPath, "utf-8");
     expect(content).toContain("name: save");
+    expect(content).toContain("description: Use when");
     expect(content).toContain("allowed-tools: mcp__memorykit__store_memory");
     expect(content).toContain("acquisition_context");
   });

@@ -52,7 +52,7 @@ export function createServer(): Server {
       },
       instructions:
         "Before any task: call retrieve_context with a narrow query (module name, bug, topic) — not generic. " +
-        "After work: call store_memory for architecture decisions (facts), bugs+root causes (episodes), or conventions (procedures). Always include WHY, not just WHAT. " +
+        "After work: call store_memory for architecture decisions (facts), bugs+root causes (episodes), or conventions (procedures). " +
         "Call initialize_memory if other tools return initialization errors.",
     },
   );
