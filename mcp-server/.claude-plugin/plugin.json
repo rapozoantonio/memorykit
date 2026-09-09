@@ -1,0 +1,21 @@
+{
+  "name": "memorykit",
+  "description": "Persistent project memory: recall past decisions, bugs and conventions at session start, and store new ones as you work",
+  "version": "2.0.0",
+  "author": {
+    "name": "Antonio Rapozo"
+  },
+  "homepage": "https://github.com/rapozoantonio/memorykit",
+  "repository": "https://github.com/rapozoantonio/memorykit",
+  "license": "MIT",
+  "keywords": ["memory", "context", "mcp", "recall", "cognitive"],
+  "mcpServers": {
+    "memorykit": {
+      "command": "npx",
+      "args": ["-y", "memorykit-mcp-server@latest"],
+      "env": {
+        "MEMORYKIT_PROJECT": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  }
+}

@@ -47,6 +47,17 @@ Memories are stored under `~/.memorykit/<project-name>/` — isolated per projec
 
 ## Quick Start
 
+### Claude Code: install as a plugin (recommended)
+
+```
+/plugin marketplace add rapozoantonio/memorykit
+/plugin install memorykit@memorykit
+```
+
+This installs the MCP server, the SessionStart hook and the `/recall` and `/save` skills as one unit, and writes nothing into your repository. Skip to [Available Tools](#available-tools) — there is no `init` step.
+
+For every other harness, or if you'd rather have the config files checked in, use `init` below.
+
 ### 1. Initialize in your project
 
 ```bash
@@ -63,6 +74,8 @@ This creates:
 - `.mcp.json` — Claude Code MCP server config
 - `CLAUDE.md` — Claude Code instructions to use memory proactively
 - `.github/copilot-instructions.md` — GitHub Copilot instructions to use memory proactively
+- `.claude/settings.local.json` — SessionStart hook that recalls memory when a session starts, clears, or compacts
+- `.claude/skills/recall/`, `.claude/skills/save/` — `/recall` and `/save` slash commands
 
 The instruction files tell AI models to automatically check memory before starting tasks and save learnings when completing work. This ensures memory is used consistently without manual prompting.
 
@@ -137,9 +150,12 @@ With a global install there's no auto-update — periodically run `npm install -
 
 Save a new memory entry. Importance is scored automatically (0.1–0.95, never absolute 0 or 1) and the correct layer is selected based on content type.
 
+`why` is required. A memory that records what was decided without why it was decided retrieves poorly and cannot be acted on later — retrieval quality is bounded by what was written at store time.
+
 | Parameter             | Type     | Required | Description                                                             |
 | --------------------- | -------- | -------- | ----------------------------------------------------------------------- |
 | `content`             | string   | ✅       | The memory content                                                      |
+| `why`                 | string   | ✅       | The reason, root cause, or tradeoff behind it — not a restatement of `content` |
 | `tags`                | string[] | ❌       | Categorization tags (auto-detected if omitted)                          |
 | `layer`               | enum     | ❌       | `working`, `facts`, `episodes`, `procedures` (auto-detected if omitted) |
 | `scope`               | enum     | ❌       | `project` (default) or `global`                                         |
@@ -150,7 +166,8 @@ Save a new memory entry. Importance is scored automatically (0.1–0.95, never a
 
 ```json
 {
-  "content": "We decided to use PostgreSQL as the primary database because of ACID guarantees and existing team expertise.",
+  "content": "We decided to use PostgreSQL as the primary database.",
+  "why": "ACID guarantees are required for billing, and the team already runs Postgres in production.",
   "tags": ["database", "architecture"],
   "acquisition_context": { "tokens_consumed": 1200, "tool_calls": 3 }
 }

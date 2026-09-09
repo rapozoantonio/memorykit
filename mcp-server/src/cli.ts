@@ -33,6 +33,7 @@ import {
 import { listMemoryFiles, getTotalEntryCount } from "./storage/file-manager.js";
 import { consolidateMemory } from "./memory/consolidate.js";
 import { loadConfig, getDefaultConfig } from "./storage/config-loader.js";
+import { sessionStartHook } from "./hook.js";
 import { stringify as stringifyYaml } from "yaml";
 
 // ── JSONC parser ──────────────────────────────────────────────────────────────
@@ -168,9 +169,10 @@ export async function initCommand(options: {
     if (!existsSync(claudeMcpConfigPath)) {
       writeFileSync(claudeMcpConfigPath, JSON.stringify({
         mcpServers: {
+          // alwaysLoad is documented only for http/sse/ws entries, not stdio —
+          // setting it here was a no-op, so the tools rely on tool search.
           memorykit: {
             command: "npx",
-            alwaysLoad: true,
             args: ["-y", "memorykit-mcp-server@latest"],
             env: {},
           },
@@ -293,17 +295,16 @@ Rejection handling (\`suggestion\` field):
     const settingsLocalPath = join(claudeSettingsDir, "settings.local.json");
     mkdirSync(claudeSettingsDir, { recursive: true });
 
+    // A command hook, not mcp_tool: SessionStart fires before MCP servers finish
+    // connecting, so an mcp_tool hook against memorykit can return "not connected"
+    // and inject nothing. Scoped to the three matchers that start a session with
+    // no memory in context — `resume` and `fork` already carry it.
     const memorykitHook = {
-      matcher: ".*",
+      matcher: "startup|clear|compact",
       hooks: [
         {
-          type: "mcp_tool",
-          server: "memorykit",
-          tool: "retrieve_context",
-          input: {
-            query: "what was I working on and what decisions were made",
-            scope: "all",
-          },
+          type: "command",
+          command: "npx -y memorykit-mcp-server@latest hook session-start",
         },
       ],
     };
@@ -319,14 +320,38 @@ Rejection handling (\`suggestion\` field):
         const existing = JSON.parse(stripJsonComments(readFileSync(settingsLocalPath, "utf-8")));
         let changed = false;
 
-        const hasHook = existing.hooks?.SessionStart?.some((h: unknown) => {
+        // Entries written before the command-hook migration used type "mcp_tool"
+        // against the memorykit server, which races the MCP connection at
+        // SessionStart. Drop those so the replacement below takes effect.
+        const isLegacyHook = (h: unknown): boolean => {
           const he = h as Record<string, unknown>;
           return Array.isArray(he.hooks) &&
             (he.hooks as unknown[]).some((hh: unknown) => {
               const hook = hh as Record<string, unknown>;
               return hook.server === "memorykit" && hook.tool === "retrieve_context";
             });
-        });
+        };
+
+        const isCurrentHook = (h: unknown): boolean => {
+          const he = h as Record<string, unknown>;
+          return Array.isArray(he.hooks) &&
+            (he.hooks as unknown[]).some((hh: unknown) => {
+              const hook = hh as Record<string, unknown>;
+              return typeof hook.command === "string" &&
+                hook.command.includes("memorykit") &&
+                hook.command.includes("hook session-start");
+            });
+        };
+
+        const sessionStart: unknown[] = existing.hooks?.SessionStart ?? [];
+        const legacyCount = sessionStart.filter(isLegacyHook).length;
+        if (legacyCount > 0) {
+          existing.hooks.SessionStart = sessionStart.filter((h) => !isLegacyHook(h));
+          changed = true;
+          console.log(`\n✅ Replaced ${legacyCount} legacy mcp_tool SessionStart hook(s) — they could fire before the MCP server connected`);
+        }
+
+        const hasHook = (existing.hooks?.SessionStart ?? []).some(isCurrentHook);
 
         if (!hasHook) {
           existing.hooks = existing.hooks ?? {};
@@ -357,7 +382,7 @@ Rejection handling (\`suggestion\` field):
       mkdirSync(recallSkillDir, { recursive: true });
       writeFileSync(recallSkillPath, `---
 name: recall
-description: Retrieve relevant memories for the current task. Use when starting a task, switching context, or asking about past decisions.
+description: Use when starting a task, switching context, picking up unfamiliar code, or when the user asks about a past decision, bug, convention, or why something was built this way.
 allowed-tools: mcp__memorykit__retrieve_context
 ---
 
@@ -377,11 +402,14 @@ Otherwise derive query from what the user is doing. Return results without refor
       mkdirSync(saveSkillDir, { recursive: true });
       writeFileSync(saveSkillPath, `---
 name: save
-description: Save a discovery, decision, or pattern to memorykit. Use after fixing a bug, making an architecture decision, establishing a convention, or completing significant work.
+description: Use when a bug's root cause is found, an architecture or technology decision is made, a convention is established, an approach is rejected, or a non-obvious constraint surfaces.
 allowed-tools: mcp__memorykit__store_memory
 ---
 
-Call store_memory with precise, self-contained content. Include WHY, not just WHAT.
+Call store_memory with precise, self-contained content, written for a developer with no session context.
+
+store_memory requires a \`why\` argument — the reason this is true, the cause behind the fix, or the
+tradeoff behind the decision. A memory without it retrieves poorly and cannot be acted on later.
 
 Layer:
 - facts: architecture decisions, tech choices, permanent constraints
@@ -875,6 +903,19 @@ export function createCLI(): Command {
     .command("statusline")
     .description("Output one-line badge for Claude Code statusline")
     .action(statuslineCommand);
+
+  program
+    .command("hook")
+    .description("Run an agent lifecycle hook (internal)")
+    .argument("<event>", "Hook event — currently only session-start")
+    .option("--format <format>", "Force output envelope: claude, cursor, copilot, generic")
+    .action(async (event: string, options: { format?: string }) => {
+      if (event !== "session-start") {
+        console.error(`[MemoryKit] Unknown hook event: ${event}`);
+        return;
+      }
+      await sessionStartHook({ format: options.format as never });
+    });
 
   return program;
 }
