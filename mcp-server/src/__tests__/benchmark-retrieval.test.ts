@@ -16,7 +16,7 @@ import { storeMemory } from "../memory/store.js";
 import { retrieveContext } from "../memory/retrieve.js";
 import { MemoryLayer, MemoryScope } from "../types/memory.js";
 
-describe("Tier 1: Semantic Embedding Retrieval", () => {
+describe.skipIf(process.env.MEMORYKIT_SKIP_EMBEDDINGS === "true")("Tier 1: Semantic Embedding Retrieval", () => {
   let testDir: string;
   const originalEnv = process.env.MEMORYKIT_PROJECT;
 
