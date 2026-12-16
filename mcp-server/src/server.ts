@@ -60,13 +60,13 @@ export function createServer(): Server {
   // Register tool list handler
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
-      initializeMemoryTool,
-      storeMemoryTool,
-      retrieveContextTool,
-      updateMemoryTool,
-      forgetMemoryTool,
-      consolidateTool,
-      listMemoriesTool,
+      { ...initializeMemoryTool, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+      { ...storeMemoryTool, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
+      { ...retrieveContextTool, annotations: { readOnlyHint: true, openWorldHint: false } },
+      { ...updateMemoryTool, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } },
+      { ...forgetMemoryTool, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } },
+      { ...consolidateTool, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } },
+      { ...listMemoriesTool, annotations: { readOnlyHint: true, openWorldHint: false } },
     ],
   }));
 

@@ -1,6 +1,6 @@
 {
   "name": "memorykit-mcp-server",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cognitive memory for AI coding assistants — persistent memory across sessions",
   "mcpName": "io.github.rapozoantonio/memorykit",
   "type": "module",

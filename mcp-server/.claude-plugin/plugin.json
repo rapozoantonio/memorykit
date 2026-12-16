@@ -1,7 +1,7 @@
 {
   "name": "memorykit",
   "description": "Persistent project memory: recall past decisions, bugs and conventions at session start, and store new ones as you work",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": {
     "name": "Antonio Rapozo"
   },

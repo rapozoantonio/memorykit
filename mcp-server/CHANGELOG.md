@@ -7,6 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [2.0.1] — 2026-12-16
+
+### Added
+
+- **MCP tool annotations.** Every tool now declares `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`. `retrieve_context` and `list_memories` are read-only, so clients that honor the hint (VS Code skips its confirmation dialog) no longer prompt for them. `forget_memory`, `update_memory` and `consolidate` are marked destructive so clients can ask before they run. All tools are local-only (`openWorldHint: false`).
+
+### Changed
+
+- **Releases now publish to the official MCP Registry automatically.** The release job logs in with GitHub OIDC and runs `mcp-publisher publish` after `npm publish`. Registry publishes were previously manual, and the registry entry stalled at 1.4.2 while npm reached 2.0.0; GitHub's MCP Registry, VS Code and other directories read from it.
+- **The release job fails if `server.json` drifts from `package.json`.** It checks the version and the `mcpName` before anything is published.
+
+---
+
 ## [2.0.0] — 2026-09-09
 
 ### Breaking
